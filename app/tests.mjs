@@ -1,0 +1,124 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+await db.exec(
+  "create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key,raw_user_meta_data jsonb); create table public.profiles(id uuid primary key,full_name text,phone text); create table public.user_roles(user_id uuid,role text,unique(user_id,role)); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;",
+);
+await db.exec(readFileSync("setup.sql", "utf8"));
+await db.exec("set role anon");
+await assert.rejects(
+  db.query("select public.ridefix_api('read')"),
+  /permission denied/,
+);
+await db.exec("set role authenticated");
+await assert.rejects(
+  db.query("select * from ridefix.jobs"),
+  /permission denied/,
+);
+await assert.rejects(
+  db.query("select public.ridefix_api('read')"),
+  /Sign in first/,
+);
+await db.exec("reset role");
+let count = 0;
+const transitions = {
+  "Requested mechanic accept": "Accepted",
+  "Accepted mechanic estimate": "Estimate ready",
+  "Estimate ready customer approve": "Approved",
+  "Approved mechanic start": "In repair",
+  "In repair mechanic finish": "Completed",
+};
+for (const s of ["Requested", ...Object.values(transitions), "Cancelled"])
+  for (const a of ["mechanic", "customer", "admin"])
+    for (const op of [
+      "accept",
+      "estimate",
+      "approve",
+      "start",
+      "finish",
+      "cancel",
+      "allow",
+    ]) {
+      const expected =
+        op === "cancel" &&
+        a !== "mechanic" &&
+        ["Requested", "Accepted", "Estimate ready"].includes(s)
+          ? "Cancelled"
+          : (transitions[[s, a, op].join(" ")] ?? null);
+      assert.equal(
+        (
+          await db.query("select ridefix.advance($1,$2,$3) as result", [
+            s,
+            a,
+            op,
+          ])
+        ).rows[0].result,
+        expected,
+      );
+      count++;
+    }
+console.log(count, "transition checks and 3 access checks passed");
+await db.exec(
+  "create or replace function auth.uid() returns uuid language sql as $$ select gen_random_uuid() $$; set role authenticated",
+);
+await db.exec(
+  `reset role; create or replace function auth.uid() returns uuid language sql as $$ select current_setting('test.uid')::uuid $$;`,
+);
+const ids = Array.from({ length: 5 }, () => crypto.randomUUID());
+for (const [i, id] of ids.entries()) {
+  await db.query("insert into auth.users values($1,$2)", [
+    id,
+    i === 1 || i === 4 ? { workshop: "Local shop", role: "admin" } : {},
+  ]);
+  await db.query(
+    "insert into public.profiles values($1,'Test user','+919000000000')",
+    [id],
+  );
+}
+await db.query("insert into public.user_roles values($1,'admin')", [ids[2]]);
+await db.exec("set role authenticated");
+async function api(i, op = "read", p = {}) {
+  await db.query("select set_config('test.uid',$1,false)", [ids[i]]);
+  return (await db.query("select public.ridefix_api($1,$2) r", [op, p])).rows[0]
+    .r;
+}
+for (let i = 0; i < 5; i++)
+  assert.equal(
+    (await api(i)).me.kind,
+    ["customer", "mechanic", "admin", "customer", "mechanic"][i],
+  );
+await assert.rejects(api(0, "profile", { kind: "admin" }));
+const b = {
+  area: "Amar Colony",
+  vehicle: "Scooty",
+  model: "Test model",
+  service: "Brake repair",
+  visit: new Date(Date.now() + 86400000).toISOString(),
+  address: "Street 10, local",
+};
+await assert.rejects(api(0, "book", { ...b, area: "Elsewhere" }));
+await assert.rejects(api(0, "book", { ...b, vehicle: "Car" }));
+const { id } = (await api(0, "book", b)).jobs[0];
+assert.equal((await api(1)).jobs, null);
+await assert.rejects(api(1, "accept", { id }));
+await assert.rejects(api(1, "allow", { id: ids[1] }));
+for (let i of [1, 4]) await api(2, "allow", { id: ids[i] });
+assert.equal((await api(1)).jobs[0].address, undefined);
+assert.equal(
+  (await api(1, "accept", { id })).jobs[0].address,
+  b.address + ", Amar Colony",
+);
+await assert.rejects(api(4, "accept", { id }));
+await api(1, "estimate", { id, quote: 501, detail: "Brake pads" });
+await assert.rejects(api(3, "approve", { id }));
+await assert.rejects(api(1, "start", { id }));
+await api(0, "approve", { id });
+await api(1, "start", { id });
+const j = (await api(1, "finish", { id })).jobs[0];
+assert.equal(j.commission, 75.15);
+assert.equal(j.address, undefined);
+assert.equal((await api(2)).jobs[0].state, "Completed");
+await assert.rejects(api(1, "finish", { id }));
+console.log("Booking, access, privacy and commission tests passed");
+await db.close();
