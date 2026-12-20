@@ -22,3 +22,9 @@ Apply catalogue.sql and support/receipts.sql once after whatsapp.sql (already ap
 3. Send MENU and then 3 from an authorized test number. Verify one reply per message. Do not enable a public WhatsApp contact link until inbound delivery works.
 4. The deployed function uses support/index.ts, handler.ts and replies.ts. Platform JWT verification is off for Meta webhooks. POSTs require the app signature and matching sender ID. The handler stores a hash of each incoming message ID for deduplication with lazy expiry. It does not log conversation content. A network timeout may require the customer to retry. Missing sender secrets return 503.
 5. Run node support/test.mjs on Node 24 for isolated webhook checks. No real messages are sent during these checks.
+
+## Staff booking alerts
+
+On Android Chrome, sign in as an admin or approved mechanic, choose Turn on alerts and allow notifications. Use Test alert on each device. Signing out on that device attempts to unsubscribe it. Notifications contain no personal information. A tap opens the dashboard. New requests are unassigned, so every subscribed admin and approved mechanic is eligible. This is browser push, independent of WhatsApp.
+
+Source in app/push. Apply migration.sql once to the Ridefix database. Deploy index.ts as ridefix-alerts. The public GET returns the VAPID public key. POST authenticates with a short-lived single-use ticket dispatched by pg_net, so gateway JWT verification is off for this function. Database RPCs for key management and delivery require the service role. Keep private keys and device URLs out of logs. pg_cron retries transient failures up to four total attempts. Delivery is best effort and depends on device settings. The web app and SQL target this specific Supabase project.

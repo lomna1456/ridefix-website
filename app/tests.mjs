@@ -150,4 +150,49 @@ assert.equal(
   "Cancelled",
 );
 console.log("WhatsApp opt-in, revocation, status and access checks passed");
+await db.exec(`reset role;create role service_role;create schema net;
+create table net.http_request_queue(id int); create table net._http_response(id int); create table net.sent(body jsonb);
+create function net.http_post(url text,body jsonb, timeout_milliseconds int) returns void language sql as $$ insert into net.sent values ($2) $$;`);
+await db.exec(
+  readFileSync("push/migration.sql", "utf8").replace(
+    /^(create extension|select cron.schedule).*$/gm,
+    "",
+  ),
+);
+await db.exec("set role authenticated");
+async function register(i) {
+  await api(i);
+  await db.query("select public.rf_device('on',$1)", [
+    "https://fcm.googleapis.com/fcm/send/" + ids[i],
+  ]);
+}
+await assert.rejects(register(0), /Staff only/);
+await assert.rejects(
+  db.query("select public.rf_keys(null)"),
+  /permission denied/,
+);
+await register(1);
+await register(2);
+await assert.rejects(
+  db.query("select public.rf_device('on','https://example.org')"),
+);
+await api(0, "book", b);
+await db.exec("reset role");
+const sent = (await db.query("select body from net.sent")).rows;
+assert.equal(sent.length, 2);
+for (const { body } of sent) {
+  assert.deepEqual(Object.keys(body), ["ticket"]);
+  const claim = async () =>
+    (await db.query("select public.rf_claim($1) as item", [body.ticket]))
+      .rows[0].item;
+  const item = await claim();
+  assert.ok(item.endpoint.endsWith(ids[1]) || item.endpoint.endsWith(ids[2]));
+  assert.equal(await claim(), null);
+  await db.query("select public.rf_finish($1,201)", [item.id]);
+}
+assert.equal(
+  (await db.query("select * from ridefix.push_queue")).rows.length,
+  0,
+);
+console.log("Push routing, privacy, authorization and replay checks passed");
 await db.close();

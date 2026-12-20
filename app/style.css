@@ -999,3 +999,9 @@ small,
     margin: 12px 0;
   }
 }
+.rf-alerts{background:#f2f8fc;border:1px solid #d5e4ef;color:#061123;border-radius:16px;padding:16px;margin:16px 0}
+.rf-alerts p{font-size:14px;line-height:1.5;margin:6px 0}
+.rf-alerts p:empty{display:none}
+.rf-alerts div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rf-alerts button{padding:10px 16px;border-radius:12px;background:#061123;color:white;font-size:14px;font-weight:700;min-height:44px}
+.rf-alerts button+button{background:transparent;color:#061123;border:1px solid #bacddd}

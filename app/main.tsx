@@ -1,3 +1,4 @@
+import {BookingAlerts, disable} from "./Alerts";
 import { FAQ, Benefits, How } from "./Home";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -185,6 +186,7 @@ function App() {
         open("reset");
         return;
       }
+      if (!id && event === "INITIAL_SESSION" && location.search === "?alerts") open("login");
       if (identity.current === id) return;
       resetting.current = false;
       identity.current = id;
@@ -649,6 +651,7 @@ function App() {
                   className="more"
                   onClick={() =>
                     run(async () => {
+                      if(admin || ready) await disable(supa).catch(()=>{});
                       const { error } = await supa.auth.signOut({
                         scope: "local",
                       });
@@ -659,6 +662,7 @@ function App() {
                   Sign out <LogOut size={16} />
                 </button>
               </div>
+              {(admin || ready) && <BookingAlerts key={me.id} client={supa} />}
               {customer && (
                 <button className="primary" onClick={() => book()}>
                   {draft.visit ? "Continue booking" : "Book a mechanic"}{" "}
@@ -785,6 +789,7 @@ function App() {
                     type="button"
                     onClick={() =>
                       run(async () => {
+                      if(admin || ready) await disable(supa).catch(()=>{});
                         const { error } = await supa.auth.signOut({
                           scope: "local",
                         });

@@ -28,6 +28,30 @@ try {
   for (const width of [360, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 780 } });
     page.setDefaultTimeout(4000);
+    const actions = [];
+    await page.addInitScript(() => {
+      window.Notification = { requestPermission: async () => "granted" };
+      window.PushManager ||= class {};
+      let active = null;
+      const reg = {
+        active: { scriptURL: location.origin + "/ridefix-sw.js" },
+        pushManager: {
+          subscribe: async () =>
+            (active = {
+              endpoint: "https://example.invalid/test",
+              unsubscribe: async () => (active = null),
+            }),
+          getSubscription: async () => active,
+        },
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: {
+          getRegistration: async () => reg,
+          register: async () => reg,
+          ready: Promise.resolve(reg),
+        },
+      });
+    });
     let recovered = false,
       updated = false,
       wa = "";
@@ -40,7 +64,10 @@ try {
       const req = r.request(),
         url = new URL(req.url());
       let json = {};
-      if (url.pathname.endsWith("/recover")) {
+      if (url.pathname.endsWith("/rf_device")) {
+        actions.push(req.postDataJSON().action);
+        json = actions.at(-1) !== "off";
+      } else if (url.pathname.endsWith("/recover")) {
         assert.equal(url.searchParams.get("redirect_to"), origin);
         recovered = req.postDataJSON().email === user.email;
       } else if (url.pathname.endsWith("/user")) {
@@ -94,6 +121,12 @@ try {
     );
     await page.getByText(/invalid or expired/).waitFor();
     await page.goto(origin + "?dashboard" + hash + "signup");
+    await page.getByText("Turn on alerts", { exact: true }).click();
+    await page.getByText("Test alert", { exact: true }).click();
+    await page.getByText(/Test queued/).waitFor();
+    await page.getByText("Turn off", { exact: true }).click();
+    await page.getByText("Turn on alerts", { exact: true }).waitFor();
+    assert.deepEqual(actions, ["on", "test", "off"]);
     await page.locator(".waButton").click();
     await page.waitForURL("https://wa.me/**");
     assert.equal(new URL(wa).pathname, "/919000000000");
