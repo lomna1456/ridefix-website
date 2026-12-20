@@ -1,3 +1,4 @@
+import { FAQ, Benefits, How } from "./Home";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -13,8 +14,6 @@ import {
   X,
   Menu,
   RefreshCw,
-  ShieldCheck,
-  ClipboardCheck,
   MapPin,
   ChevronDown,
   UserRound,
@@ -36,9 +35,9 @@ const supa = createClient(
     "sb_publishable_0TspVotLb_YMbeUlsnZPrw_TyDdbfjq",
 );
 const services = [
-  ["General service", Settings2, "Routine checks and tune-ups"],
-  ["Puncture repair", CircleDot, "Flat tyres and air leaks"],
-  ["Battery help", BatteryCharging, "Starting and charging issues"],
+  ["General service", Settings2, "Checks and tune-ups"],
+  ["Puncture repair", CircleDot, "Flat tyres and leaks"],
+  ["Battery help", BatteryCharging, "Starting and charging"],
   ["Brake repair", Disc3, "Brake pads and adjustment"],
   ["Oil change", Droplet, "Engine oil replacement"],
   ["Other repair", Wrench, "Tell us what’s wrong"],
@@ -158,6 +157,11 @@ function App() {
     return result as Data;
   }
   useEffect(() => {
+    if (["#faq", "#services", "#how"].includes(location.hash)) {
+      document
+        .getElementById(location.hash.slice(1))
+        ?.scrollIntoView({ behavior: "instant" });
+    }
     const { data: listener } = supa.auth.onAuthStateChange((event, session) => {
       const id = session?.user.id || "";
       if (
@@ -192,7 +196,10 @@ function App() {
       login(id);
       set({});
       if (id) {
-        open("dashboard");
+        const readingSection =
+          event === "INITIAL_SESSION" &&
+          ["#faq", "#services", "#how"].includes(location.hash);
+        if (!readingSection) open("dashboard");
         setTimeout(() => {
           if (identity.current === id)
             request("read")
@@ -342,6 +349,7 @@ function App() {
     <>
       <a href="#services">Services</a>
       <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
       <button onClick={() => join("mechanic")}>Become a mechanic</button>
     </>
   );
@@ -496,10 +504,10 @@ function App() {
   }
   return (
     <div id="home">
-      <div className="night">
+      <div className="night mast">
         <header className="wrap row">
           <Logo />
-          <nav>{tabs}</nav>
+          <nav aria-label="Main">{tabs}</nav>
           <div className="flex items-center gap-4">
             <button className="signin" onClick={account}>
               <UserRound size={17} />
@@ -507,6 +515,7 @@ function App() {
             </button>
             <button
               aria-label="Menu"
+              aria-expanded={menu}
               className="md:hidden"
               onClick={() => toggle(!menu)}
             >
@@ -522,7 +531,7 @@ function App() {
         <main className="wrap hero">
           <div className="copy">
             <div className="tag">
-              <i /> Amar Colony · Two-wheeler care
+              <MapPin size={16} /> Serving Amar Colony
             </div>
             <h1>
               Bike & scooty
@@ -532,8 +541,8 @@ function App() {
               <em>doorstep.</em>
             </h1>
             <p>
-              Book a local mechanic, approve the estimate and get your ride
-              fixed right at home.
+              From a flat tyre to a full service, book a local mechanic to fix
+              your ride at home.
             </p>
             <div className="flex gap-6 items-center">
               <button className="primary" onClick={() => book()}>
@@ -546,70 +555,59 @@ function App() {
           </div>
           <img
             className="ride"
+            fetchPriority="high"
             src="./ride.webp"
             alt="Black street bike and white scooty"
           />
         </main>
       </div>
+      <Benefits />
       <section className="wrap" id="services">
         <div className="tag">
           <i />
-          Service catalogue
+          Our services
         </div>
-        <h2>What needs fixing?</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-5">
+        <div className="catalogHead">
+          <h2>What needs fixing?</h2>
+          <p>Select a service to start your booking.</p>
+        </div>
+        <div className="catalog">
           {services.map(([name, Icon, desc]) => (
             <button className="service" key={name} onClick={() => book(name)}>
-              <div className="row">
-                <span>
-                  <Icon />
-                </span>
-                <ArrowUpRight size={19} />
+              <span className="part">
+                <Icon size={28} strokeWidth={1.7} />
+              </span>
+              <div>
+                <strong>{name}</strong>
+                <p>{desc}</p>
               </div>
-              <strong>{name}</strong>
-              <p>{desc}</p>
+              <ArrowUpRight className="serviceArrow" size={19} />
             </button>
           ))}
         </div>
       </section>
-      <div className="bg-slate-50">
-        <section className="wrap" id="how">
-          <h2>How it works</h2>
-          <div className="grid gap-8 md:grid-cols-3">
-            {(
-              [
-                [
-                  MapPin,
-                  "Request a visit",
-                  "Choose a service and share your preferred time and address.",
-                ],
-                [
-                  ClipboardCheck,
-                  "Review the estimate",
-                  "Once a mechanic accepts, review their quote in your dashboard.",
-                ],
-                [
-                  ShieldCheck,
-                  "Get your ride fixed",
-                  "Approve the work before repairs start. Pay the mechanic directly after the job.",
-                ],
-              ] as const
-            ).map(([Icon, name, desc]) => (
-              <div key={name}>
-                <Icon />
-                <strong>{name}</strong>
-                <p>{desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+      <How book={() => book()} />
+      <FAQ />
       <footer className="night">
-        <div className="wrap row">
-          <Logo />
-          <button className="more" onClick={() => join("mechanic")}>
-            Become a mechanic <ArrowUpRight size={18} />
-          </button>
+        <div className="wrap">
+          <div className="footMain">
+            <Logo />
+            <div className="footLinks">
+              <a href="#services">Services</a>
+              <a href="#how">How it works</a>
+              <a href="#faq">FAQ</a>
+            </div>
+            <button className="more" onClick={() => join("mechanic")}>
+              Become a mechanic <ArrowUpRight size={17} />
+            </button>
+          </div>
+          <div className="footEnd">
+            <span>© {new Date().getFullYear()} Ridefix</span>
+            <span>
+              <MapPin size={14} />
+              Amar Colony
+            </span>
+          </div>
         </div>
       </footer>
       <dialog

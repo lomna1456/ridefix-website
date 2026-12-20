@@ -23,6 +23,26 @@ try {
       ),
     );
     assert.equal(await page.locator(".service").count(), 6);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    if (width < 768) await page.getByRole("button", { name: "Menu" }).tap();
+    await page
+      .locator(width < 768 ? ".mobile a[href='#faq']" : "nav a[href='#faq']")
+      .tap();
+    await page.waitForURL("**/#faq");
+    assert.equal(await page.locator("details").count(), 8);
+    for (const q of await page.locator("summary").all()) {
+      await q.tap();
+      assert(await q.locator("..").locator("p").isVisible());
+      await q.press("Enter");
+      assert(!(await q.locator("..").locator("p").isVisible()));
+    }
+    await page.reload();
+    await page.waitForSelector("#faq");
+    assert(
+      await page
+        .locator("#faq")
+        .evaluate((el) => el.getBoundingClientRect().top < innerHeight),
+    );
     await page.locator(".service").nth(2).click();
     assert.equal(
       await page.locator("[name=service]").inputValue(),

@@ -74,7 +74,7 @@ try {
     });
     await page.goto(origin);
     await page.locator(".signin").click();
-    await page.getByText("Forgot password?").click();
+    await page.getByRole("button", { name: "Forgot password?" }).click();
     await page.locator("[name=email]").fill(user.email);
     await page.locator("dialog .primary").click();
     await page.getByText(/If this email/).waitFor();
