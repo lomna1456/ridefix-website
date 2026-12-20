@@ -6,6 +6,7 @@ await db.exec(
   "create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key,raw_user_meta_data jsonb); create table public.profiles(id uuid primary key,full_name text,phone text); create table public.user_roles(user_id uuid,role text,unique(user_id,role)); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;",
 );
 await db.exec(readFileSync("setup.sql", "utf8"));
+await db.exec(readFileSync("whatsapp.sql", "utf8"));
 await db.exec("set role anon");
 await assert.rejects(
   db.query("select public.ridefix_api('read')"),
@@ -100,6 +101,21 @@ const b = {
 await assert.rejects(api(0, "book", { ...b, area: "Elsewhere" }));
 await assert.rejects(api(0, "book", { ...b, vehicle: "Car" }));
 const { id } = (await api(0, "book", b)).jobs[0];
+await assert.rejects(api(2, "prepare_update", { id }));
+await assert.rejects(api(3, "whatsapp", { id, enabled: "yes" }));
+await api(0, "whatsapp", { id, enabled: "yes" });
+await assert.rejects(api(1, "prepare_update", { id }));
+await assert.rejects(api(0, "prepare_update", { id }));
+const notice = await api(2, "prepare_update", { id });
+assert.deepEqual(Object.keys(notice).sort(), [
+  "id",
+  "phone",
+  "service",
+  "state",
+]);
+assert.equal(notice.state, "Requested");
+await api(0, "whatsapp", { id, enabled: "no" });
+await assert.rejects(api(2, "prepare_update", { id }));
 assert.equal((await api(1)).jobs, null);
 await assert.rejects(api(1, "accept", { id }));
 await assert.rejects(api(1, "allow", { id: ids[1] }));
@@ -121,4 +137,14 @@ assert.equal(j.address, undefined);
 assert.equal((await api(2)).jobs[0].state, "Completed");
 await assert.rejects(api(1, "finish", { id }));
 console.log("Booking, access, privacy and commission tests passed");
+const second = (await api(0, "book", { ...b, whatsapp: "yes" })).jobs.find(
+  (x) => x.id !== id,
+);
+assert.equal(second.whatsapp, true);
+await api(0, "cancel", { id: second.id });
+assert.equal(
+  (await api(2, "prepare_update", { id: second.id })).state,
+  "Cancelled",
+);
+console.log("WhatsApp opt-in, revocation, status and access checks passed");
 await db.close();

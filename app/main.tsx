@@ -22,6 +22,13 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
+const callback = new URLSearchParams(location.hash.slice(1));
+const recoveryLink = callback.get("type") === "recovery";
+let resetToken = recoveryLink ? callback.get("access_token") : null;
+callback.delete("access_token");
+callback.delete("refresh_token");
+const brokenLink = callback.has("error") || callback.has("error_code");
+if (brokenLink) history.replaceState(null, "", location.pathname);
 const supa = createClient(
   import.meta.env.VITE_SUPABASE_URL ||
     "https://bgnqpftsslybiywuvbun.supabase.co",
@@ -60,6 +67,7 @@ type Job = {
   detail?: string;
   commission?: number;
   rate: number;
+  whatsapp?: boolean;
 };
 type Data = { me?: Person; jobs?: Job[] | null; people?: Person[] | null };
 type Fields = Record<string, string>;
@@ -86,6 +94,7 @@ function App() {
     [info, say] = useState(""),
     [role, as] = useState("customer"),
     [draft, save] = useState<Fields>({});
+  const resetting = useRef(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const dialog = useRef<HTMLDialogElement>(null),
@@ -135,9 +144,35 @@ function App() {
     return result as Data;
   }
   useEffect(() => {
-    const { data: listener } = supa.auth.onAuthStateChange((_, session) => {
+    const { data: listener } = supa.auth.onAuthStateChange((event, session) => {
       const id = session?.user.id || "";
+      if (
+        event === "INITIAL_SESSION" &&
+        (brokenLink || (recoveryLink && !session))
+      ) {
+        open("forgot");
+        warn(
+          "This email link is invalid or expired. Request a new password reset link.",
+        );
+        return;
+      }
+      if (
+        recoveryLink &&
+        session &&
+        (event === "PASSWORD_RECOVERY" ||
+          (event === "INITIAL_SESSION" && resetToken === session.access_token))
+      ) {
+        resetToken = null;
+        resetting.current = true;
+        identity.current = id;
+        version.current++;
+        login(id);
+        set({});
+        open("reset");
+        return;
+      }
       if (identity.current === id) return;
+      resetting.current = false;
       identity.current = id;
       version.current++;
       login(id);
@@ -201,6 +236,40 @@ function App() {
     e.preventDefault();
     const p = Object.fromEntries(new FormData(e.currentTarget)) as Fields;
     run(async () => {
+      if (page === "forgot") {
+        const { error } = await supa.auth.resetPasswordForEmail(
+          p.email.trim(),
+          { redirectTo: location.origin + location.pathname },
+        );
+        if (error) throw error;
+        open("login");
+        say(
+          "If this email is registered, a reset link is on its way. Check your inbox and spam folder.",
+        );
+        return;
+      }
+      if (page === "reset") {
+        if (!resetting.current || !member)
+          throw Error("Request a new reset link.");
+        if (p.password !== p.repeat)
+          throw Error("Passwords do not match. Please re-enter them.");
+        const { data: current } = await supa.auth.getSession();
+        if (current.session?.user.id !== member)
+          throw Error("Session changed. Request a fresh link.");
+        const { error } = await supa.auth.updateUser({ password: p.password });
+        if (error) throw error;
+        resetting.current = false;
+        const result = await supa.auth.signOut();
+        if (result.error) {
+          open("dashboard");
+          await request("read");
+          say("Password updated. Please sign out manually.");
+          return;
+        }
+        open("login");
+        say("Password updated. Sign in with your new password.");
+        return;
+      }
       if (page === "login" || page === "signup") {
         if (location.protocol === "file:" || location.protocol === "content:")
           throw Error("Offline presentation. Open the hosted site to sign in.");
@@ -247,6 +316,8 @@ function App() {
     });
   }
   const title: Fields = {
+    forgot: "Reset password",
+    reset: "New password",
     login: "Sign in",
     signup: role === "mechanic" ? "Join as a mechanic" : "Create an account",
     book: "Book a mechanic",
@@ -261,6 +332,32 @@ function App() {
     </>
   );
   const ready = tech && me.approval === "approved";
+  function sendUpdate(id: string) {
+    run(async () => {
+      const { data, error } = await supa.rpc("ridefix_api", {
+        op: "prepare_update",
+        p: { id },
+      });
+      if (error) throw error;
+      if (!/^[6-9][0-9]{9}$/.test(data.phone) || data.id !== id)
+        throw Error("Check the customer number.");
+      const text =
+        "Ridefix · Booking #" +
+        id.slice(0, 8).toUpperCase() +
+        "\n" +
+        data.service +
+        " · " +
+        data.state +
+        "\n" +
+        (data.state === "Estimate ready"
+          ? "Review your estimate in your dashboard."
+          : "Open your dashboard for details.") +
+        "\nhttps://lomna1456.github.io/ridefix-website/";
+      const url =
+        "https://wa.me/91" + data.phone + "?text=" + encodeURIComponent(text);
+      location.assign(url);
+    });
+  }
   function card(j: Job) {
     const early = ["Requested", "Accepted", "Estimate ready"].includes(j.state);
     return (
@@ -277,6 +374,31 @@ function App() {
             timeStyle: "short",
           })}
         </p>
+        {customer && (
+          <label className="waChoice">
+            <input
+              type="checkbox"
+              checked={!!j.whatsapp}
+              onChange={(e) =>
+                act("whatsapp", j.id, {
+                  enabled: e.currentTarget.checked ? "yes" : "no",
+                })
+              }
+            />
+            WhatsApp updates for this booking
+          </label>
+        )}
+        {admin &&
+          (j.whatsapp ? (
+            <>
+              <button className="waButton" onClick={() => sendUpdate(j.id)}>
+                Message customer on WhatsApp <ArrowUpRight size={16} />
+              </button>
+              <p>Review the status update and tap Send in WhatsApp.</p>
+            </>
+          ) : (
+            <p>WhatsApp updates off</p>
+          ))}
         {j.address && <p>{j.address}</p>}
         {j.notes && <p>{j.notes}</p>}
         {j.client && !customer && <p>Customer · {j.client}</p>}
@@ -477,12 +599,21 @@ function App() {
           </button>
         </div>
       </footer>
-      <dialog ref={dialog} onCancel={() => open("")} aria-label={title[page]}>
+      <dialog
+        ref={dialog}
+        onCancel={(e) => {
+          if (page === "reset") e.preventDefault();
+          else open("");
+        }}
+        aria-label={title[page]}
+      >
         <div className="row mb-4">
           <h3>{title[page]}</h3>
-          <button aria-label="Close" onClick={() => open("")}>
-            <X />
-          </button>
+          {page !== "reset" && (
+            <button aria-label="Close" onClick={() => open("")}>
+              <X />
+            </button>
+          )}
         </div>
         {error && <p role="alert">{error}</p>}
         {info && <p role="status">{info}</p>}
@@ -596,6 +727,69 @@ function App() {
             </>
           ) : (
             <form key={page} onSubmit={submit}>
+              {page === "forgot" && (
+                <>
+                  <p>
+                    Enter the email you used for Ridefix. We’ll send a link to
+                    choose a new password.
+                  </p>
+                  <label>
+                    Email
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      name="email"
+                      required
+                    />
+                  </label>
+                  <button className="primary">
+                    Send reset link <ArrowRight size={18} />
+                  </button>
+                  <button type="button" onClick={() => open("login")}>
+                    Back to sign in
+                  </button>
+                </>
+              )}
+              {page === "reset" && (
+                <>
+                  <label>
+                    New password
+                    <input
+                      autoComplete="new-password"
+                      type="password"
+                      name="password"
+                      required
+                      minLength={8}
+                      placeholder="At least 8 characters"
+                    />
+                  </label>
+                  <label>
+                    Confirm new password
+                    <input
+                      autoComplete="new-password"
+                      type="password"
+                      name="repeat"
+                      required
+                      minLength={8}
+                    />
+                  </label>
+                  <button className="primary">Update password</button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      run(async () => {
+                        const { error } = await supa.auth.signOut({
+                          scope: "local",
+                        });
+                        if (error) throw error;
+                        open("login");
+                      })
+                    }
+                  >
+                    Cancel and sign out
+                  </button>
+                </>
+              )}
               {(page === "login" || page === "signup") && (
                 <>
                   {page === "signup" && (
@@ -683,6 +877,15 @@ function App() {
                     {page === "signup" ? "Create account" : "Sign in"}{" "}
                     <ArrowRight size={18} />
                   </button>
+                  {page === "login" && (
+                    <button
+                      type="button"
+                      className="font-bold underline"
+                      onClick={() => open("forgot")}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
                   {page === "login" ? (
                     <button type="button" onClick={() => join("customer")}>
                       New here? <b>Create account</b>
@@ -770,6 +973,16 @@ function App() {
                       defaultChecked={draft.area === "Amar Colony"}
                     />{" "}
                     My address is in Amar Colony
+                  </label>
+                  <label className="waChoice">
+                    <input
+                      type="checkbox"
+                      name="whatsapp"
+                      value="yes"
+                      defaultChecked={draft.whatsapp === "yes"}
+                    />
+                    Send me Ridefix booking updates on WhatsApp at my registered
+                    number (optional)
                   </label>
                   <p>
                     Amar Colony only. Your visit depends on mechanic

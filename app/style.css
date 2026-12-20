@@ -390,3 +390,30 @@ small,
     padding: 19px;
   }
 }
+.waChoice,
+.waButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.waChoice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: #12643f;
+}
+.waButton {
+  background: #e4f9ed;
+  color: #075337;
+  border: 1px solid #acdfc0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.waButton:hover {
+  background: #ccf6dc;
+}
