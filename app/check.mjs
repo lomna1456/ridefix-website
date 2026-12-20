@@ -6,7 +6,11 @@ const browser = await chromium.launch({
 });
 try {
   for (const width of [360, 1280]) {
-    const page = await browser.newPage({ viewport: { width, height: 820 } });
+    const page = await browser.newPage({
+      viewport: { width, height: 820 },
+      hasTouch: true,
+      isMobile: width < 500,
+    });
     page.setDefaultTimeout(5000);
     page.on("pageerror", console.error);
     await page.goto(process.argv[2] || "http://localhost:4173");
@@ -27,7 +31,33 @@ try {
     await page.locator("[name=model]").fill("Test model");
     await page.locator("[name=visit]").fill("2028-12-19T18:20");
     await page.locator("[name=address]").fill("Test street");
-    await page.locator("[name=area]").check();
+    for (const name of ["whatsapp", "area"]) {
+      const box = page.locator("input[name=" + name + "]");
+      await box.scrollIntoViewIfNeeded();
+      assert.equal(await box.isChecked(), false);
+      const appearance = await box.evaluate(
+        (el) => getComputedStyle(el).appearance,
+      );
+      const before = await box.screenshot();
+      await box.tap();
+      assert(await box.isChecked());
+      const after = await box.screenshot();
+      console.log(name, appearance, "visible change", !before.equals(after));
+      assert(!before.equals(after));
+      assert.notEqual(appearance, "none");
+      for (let i = 0; i < 6; i++) {
+        await box.locator("..").tap();
+        assert.equal(await box.isChecked(), i % 2 === 1);
+        assert.equal(
+          await box.evaluate((el) => new FormData(el.form).has(el.name)),
+          i % 2 === 1,
+        );
+        assert.equal(
+          await page.locator("[name=model]").inputValue(),
+          "Test model",
+        );
+      }
+    }
     await page.locator("dialog .primary").click();
     await page.getByText("New here?", { exact: false }).click();
     assert(await page.locator("[name=phone]").isVisible());

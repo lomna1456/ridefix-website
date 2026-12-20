@@ -95,6 +95,20 @@ function App() {
     [role, as] = useState("customer"),
     [draft, save] = useState<Fields>({});
   const resetting = useRef(false);
+  const [pendingWA, setPendingWA] = useState<{
+    id: string;
+    checked: boolean;
+  } | null>(null);
+  function updateWA(id: string, checked: boolean) {
+    run(async () => {
+      setPendingWA({ id, checked });
+      try {
+        await request("whatsapp", { id, enabled: checked ? "yes" : "no" });
+      } finally {
+        setPendingWA(null);
+      }
+    });
+  }
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const dialog = useRef<HTMLDialogElement>(null),
@@ -378,14 +392,13 @@ function App() {
           <label className="waChoice">
             <input
               type="checkbox"
-              checked={!!j.whatsapp}
-              onChange={(e) =>
-                act("whatsapp", j.id, {
-                  enabled: e.currentTarget.checked ? "yes" : "no",
-                })
+              checked={
+                pendingWA?.id === j.id ? pendingWA.checked : !!j.whatsapp
               }
+              onChange={(e) => updateWA(j.id, e.currentTarget.checked)}
             />
-            WhatsApp updates for this booking
+            <span>WhatsApp updates for this booking</span>
+            <span className="choiceState" aria-hidden="true" />
           </label>
         )}
         {admin &&
@@ -959,14 +972,9 @@ function App() {
                       defaultValue={draft.notes}
                     />
                   </label>
-                  <label>
+                  <label className="waChoice">
                     <input
                       type="checkbox"
-                      style={{
-                        width: "auto",
-                        height: "auto",
-                        display: "inline",
-                      }}
                       required
                       name="area"
                       value="Amar Colony"
@@ -981,8 +989,13 @@ function App() {
                       value="yes"
                       defaultChecked={draft.whatsapp === "yes"}
                     />
-                    Send me Ridefix booking updates on WhatsApp at my registered
-                    number (optional)
+                    <span>
+                      WhatsApp updates{" "}
+                      <span className="choiceHint">
+                        Optional · Send booking updates to my registered number
+                      </span>
+                    </span>
+                    <span className="choiceState" aria-hidden="true" />
                   </label>
                   <p>
                     Amar Colony only. Your visit depends on mechanic
