@@ -22,7 +22,7 @@ try {
           document.querySelector(".ride").naturalWidth > 0,
       ),
     );
-    assert.equal(await page.locator(".service").count(), 6);
+    assert.equal(await page.locator(".service").count(), 4);
     await page.emulateMedia({ reducedMotion: "reduce" });
     if (width < 768) await page.getByRole("button", { name: "Menu" }).tap();
     await page
@@ -36,6 +36,13 @@ try {
       await q.press("Enter");
       assert(!(await q.locator("..").locator("p").isVisible()));
     }
+    await page.locator(".helper").tap();
+    await page.getByRole("button", { name: "Repair costs" }).tap();
+    assert((await page.locator(".thread").innerText()).includes("estimate"));
+    await page.getByLabel("Your question").fill("Where do you operate?");
+    await page.getByLabel("Ask question").tap();
+    assert((await page.locator(".thread").innerText()).includes("Amar Colony"));
+    await page.getByLabel("Close help").tap();
     await page.reload();
     await page.waitForSelector("#faq");
     assert(
@@ -46,7 +53,11 @@ try {
     await page.locator(".service").nth(2).click();
     assert.equal(
       await page.locator("[name=service]").inputValue(),
-      "Battery help",
+      "Oil change",
+    );
+    assert.deepEqual(
+      await page.locator("[name=service] option").allTextContents(),
+      ["General service", "Puncture repair", "Oil change", "Other repair"],
     );
     await page.locator("[name=model]").fill("Test model");
     await page.locator("[name=visit]").fill("2028-12-19T18:20");
@@ -78,7 +89,7 @@ try {
         );
       }
     }
-    await page.locator("dialog .primary").click();
+    await page.locator("dialog[open] .primary").click();
     await page.getByText("New here?", { exact: false }).click();
     assert(await page.locator("[name=phone]").isVisible());
     await page.locator("dialog select").selectOption("mechanic");

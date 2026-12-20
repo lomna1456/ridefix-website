@@ -253,7 +253,7 @@ nav button:hover,
 }
 .catalog {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
 }
 .service,
@@ -921,5 +921,81 @@ small,
     mask-image:
       linear-gradient(90deg, transparent, #000 6%, #000 95%, transparent),
       linear-gradient(transparent, #000 9%, #000 88%, transparent);
+  }
+}
+.helper {
+  background: var(--ink);
+  color: white;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 13px 18px;
+  border-radius: 12px;
+  font-weight: 750;
+  margin: 0 0 22px;
+}
+.helper svg {
+  color: var(--lime);
+}
+.helpBox[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 90dvh;
+}
+.thread {
+  min-height: 94px;
+  max-height: 38dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.thread p {
+  background: #f0f4f8;
+  padding: 11px 14px;
+  border-radius: 14px 14px 14px 3px;
+  color: var(--ink);
+  align-self: flex-start;
+  max-width: 94%;
+  white-space: pre-line;
+}
+.thread .mine {
+  align-self: flex-end;
+  background: #e8ffc0;
+  border-radius: 14px 14px 3px 14px;
+}
+.suggest {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suggest button {
+  font-size: 13px;
+  padding: 7px 11px;
+  border: 1px solid #c9d3dc;
+  border-radius: 22px;
+}
+.suggest button:hover {
+  background: #eaffc7;
+}
+.helpBox form {
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.helpBox form input {
+  margin: 0;
+}
+.helpBox .back {
+  display: inline-flex;
+  align-self: flex-start;
+}
+@media (max-height: 650px) {
+  .helpBox[open] {
+    display: block;
+  }
+  .helpBox .thread,
+  .helpBox form {
+    margin: 12px 0;
   }
 }

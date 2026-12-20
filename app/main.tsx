@@ -6,8 +6,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Wrench,
-  Disc3,
-  BatteryCharging,
   Droplet,
   Settings2,
   CircleDot,
@@ -37,8 +35,6 @@ const supa = createClient(
 const services = [
   ["General service", Settings2, "Checks and tune-ups"],
   ["Puncture repair", CircleDot, "Flat tyres and leaks"],
-  ["Battery help", BatteryCharging, "Starting and charging"],
-  ["Brake repair", Disc3, "Brake pads and adjustment"],
   ["Oil change", Droplet, "Engine oil replacement"],
   ["Other repair", Wrench, "Tell us what’s wrong"],
 ] as const;
@@ -556,8 +552,8 @@ function App() {
           <img
             className="ride"
             fetchPriority="high"
-            src="./ride.webp"
-            alt="Black street bike and white scooty"
+            src="./splendor-ntorq.webp"
+            alt="Black Hero Splendor Plus and red TVS NTORQ 125"
           />
         </main>
       </div>

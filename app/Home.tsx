@@ -1,3 +1,4 @@
+import Help from "./Help";
 import {
   Plus,
   MapPin,
@@ -16,7 +17,7 @@ const answers = [
   ],
   [
     "What if I don’t know what’s wrong?",
-    "Choose “Other repair” and describe what you notice in the repair notes. For example, mention if your scooty won’t start or your bike makes a noise when you brake.",
+    "Choose “Other repair” and describe what you notice in the repair notes. For example, tell us if your bike makes a rattling sound and when you hear it. We’ll need to check whether the job can be done at your doorstep.",
   ],
   [
     "When is my visit confirmed?",
@@ -55,6 +56,7 @@ export function FAQ() {
           Frequently asked
           <br /> questions
         </h2>
+        <Help />
         <a className="back" href="#home">
           Back to top <ArrowUp size={16} />
         </a>

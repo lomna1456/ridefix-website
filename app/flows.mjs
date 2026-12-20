@@ -54,7 +54,7 @@ try {
                 id,
                 phone: "9000000000",
                 state: "Estimate ready",
-                service: "Brake repair",
+                service: "General service",
               }
             : {
                 me: { kind: "admin", id: user.id },
@@ -62,7 +62,7 @@ try {
                   {
                     id,
                     whatsapp: true,
-                    service: "Brake repair",
+                    service: "General service",
                     state: "Requested",
                     address: "hidden address",
                     visit: new Date().toISOString(),
@@ -76,17 +76,17 @@ try {
     await page.locator(".signin").click();
     await page.getByRole("button", { name: "Forgot password?" }).click();
     await page.locator("[name=email]").fill(user.email);
-    await page.locator("dialog .primary").click();
+    await page.locator("dialog[open] .primary").click();
     await page.getByText(/If this email/).waitFor();
     assert(recovered);
     await page.goto(origin + "?reset" + hash + "recovery");
     await page.locator("input[name=repeat]").fill("mismatch");
     await page.locator("input[name=password]").fill("local-test-password");
-    await page.locator("dialog .primary").click();
+    await page.locator("dialog[open] .primary").click();
     await page.getByText(/Passwords do not match/).waitFor();
     assert(!updated);
     await page.locator("input[name=repeat]").fill("local-test-password");
-    await page.locator("dialog .primary").click();
+    await page.locator("dialog[open] .primary").click();
     await page.getByText(/Password updated/).waitFor();
     assert(updated);
     await page.goto(

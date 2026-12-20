@@ -7,6 +7,7 @@ await db.exec(
 );
 await db.exec(readFileSync("setup.sql", "utf8"));
 await db.exec(readFileSync("whatsapp.sql", "utf8"));
+await db.exec(readFileSync("catalogue.sql", "utf8"));
 await db.exec("set role anon");
 await assert.rejects(
   db.query("select public.ridefix_api('read')"),
@@ -94,12 +95,14 @@ const b = {
   area: "Amar Colony",
   vehicle: "Scooty",
   model: "Test model",
-  service: "Brake repair",
+  service: "General service",
   visit: new Date(Date.now() + 86400000).toISOString(),
   address: "Street 10, local",
 };
 await assert.rejects(api(0, "book", { ...b, area: "Elsewhere" }));
 await assert.rejects(api(0, "book", { ...b, vehicle: "Car" }));
+for (const service of ["Brake repair", "Battery help"])
+  await assert.rejects(api(0, "book", { ...b, service }), /unavailable/);
 const { id } = (await api(0, "book", b)).jobs[0];
 await assert.rejects(api(2, "prepare_update", { id }));
 await assert.rejects(api(3, "whatsapp", { id, enabled: "yes" }));
@@ -126,7 +129,7 @@ assert.equal(
   b.address + ", Amar Colony",
 );
 await assert.rejects(api(4, "accept", { id }));
-await api(1, "estimate", { id, quote: 501, detail: "Brake pads" });
+await api(1, "estimate", { id, quote: 501, detail: "General service" });
 await assert.rejects(api(3, "approve", { id }));
 await assert.rejects(api(1, "start", { id }));
 await api(0, "approve", { id });
