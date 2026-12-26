@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <link rel="preload" as="image" href="./splendor-ntorq.webp" fetchpriority="high">
     <meta
       name="description"
       content="Book a Ridefix mechanic in Amar Colony for bike and scooty servicing, puncture repairs or oil changes. Approve the estimate and pay after the visit."
@@ -35,6 +36,19 @@
   </head>
   <body>
     <div id="root"></div>
+    <nav id="service-guides" aria-label="Service details">
+      <strong>Service details</strong>
+      <a href="./bike-service.html">Bike service</a>
+      <a href="./scooty-service.html">Scooty service</a>
+      <a href="./puncture-repair.html">Puncture repair</a>
+      <a href="./oil-change.html">Oil change</a>
+    </nav>
+    <style>
+      #service-guides{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:16px 0;margin-top:20px;border-top:1px solid #dae3eb;font-size:14px}
+      #service-guides a{padding:11px 0;color:#075747;text-decoration:underline;text-underline-offset:4px}
+      @media(max-width:600px){#service-guides{display:grid;grid-template-columns:1fr 1fr}#service-guides strong{grid-column:1/-1}}
+    </style>
+    <script src="./service-links.js" defer></script>
     <script src="./policies.js" defer></script>
   </body>
 </html>
